@@ -30,10 +30,10 @@ main button.sec.peligro,dialog button.sec.peligro{color:var(--rojo);background:n
 .p-inicio .tarjetas{min-height:calc(100dvh - 2rem - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
 .tarjetas.dos{grid-template-rows:15rem auto}
 main .tarjeta{position:relative;display:flex;align-items:flex-end;min-height:6.5rem;margin:0;padding:1rem 1.25rem;overflow:hidden;border:0;border-radius:1rem;color:#fff;text-align:left}
-.tarjeta span{position:relative;font-size:1.65rem;line-height:1;font-weight:800;letter-spacing:.02em;text-transform:uppercase}
-.tarjeta img{position:absolute;right:-1rem;top:1rem;height:115%;opacity:.5}
-.tarjeta svg{position:absolute;right:1.25rem;top:14%;height:72%;fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;opacity:.32}
-main .t-actividades,main .t-gimnasio{background:#12633f}
+.tarjeta img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:right center}
+.tarjeta::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgb(0 0 0/.55),rgb(0 0 0/0) 65%)}
+.tarjeta span{position:relative;z-index:1;font-size:1.65rem;line-height:1;font-weight:800;letter-spacing:.02em;text-transform:uppercase;text-shadow:0 1px 6px rgb(0 0 0/.6)}
+main .t-actividades{background:#12633f}
 main .t-historial{background:#1f4f86}
 main .t-progreso{background:#96480f}
 main .t-perfil{background:#663a63}
@@ -51,12 +51,15 @@ main .fila{display:flex;align-items:center;gap:.9rem;min-height:4rem;margin:0;pa
 .textos{flex:1;min-width:0;overflow-wrap:anywhere}
 .textos>*{display:block}
 .textos strong{line-height:1.25}
-.mini{flex:none;width:4rem;height:4rem;border-radius:.6rem;background:#fff;border:1px solid var(--linea);object-fit:contain}
+.mini{flex:none;width:4.5rem;height:4.5rem;border-radius:.6rem;background:#fff;border:1px solid var(--linea);object-fit:contain}
 .mini.vacia{display:grid;place-items:center;background:var(--panel);color:var(--suave);font-weight:700}
 .val{flex:none}
 .dia::first-letter{text-transform:uppercase}
 
-.cabecera img{display:block;width:100%;height:auto;margin-bottom:.75rem;background:#fff;border:1px solid var(--linea);border-radius:.8rem}
+.imagenes{display:flex;gap:.6rem;margin-bottom:.6rem}
+main .imagenes button{flex:1 1 0;min-width:0;height:9.5rem;margin:0;padding:.3rem;background:#fff;border:1px solid var(--linea);border-radius:.8rem}
+.imagenes img{display:block;width:100%;height:100%;object-fit:contain}
+.ampliada img{display:block;width:100%;height:auto;background:#fff;border-radius:.6rem}
 .cifras{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin:0}
 .cifras>div{padding:.75rem;background:var(--panel);border-radius:.8rem}
 .cifras dt{font-size:.95rem}
@@ -64,6 +67,9 @@ main .fila{display:flex;align-items:center;gap:.9rem;min-height:4rem;margin:0;pa
 .cifras dd.suave{font-size:.95rem;font-weight:400}
 #explica{margin:0 0 .4rem}
 #valor{min-height:3.75rem;font-size:1.5rem;font-weight:600}
+.barra{display:flex;align-items:center;gap:.6rem;font-size:1.35rem;font-weight:700;white-space:nowrap}
+.barra input{flex:1;min-width:0}
+dialog .barra{font-size:inherit}
 .pregunta{margin:.75rem 0 0;font-weight:600}
 .valorar{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem}
 main .valorar button{margin-top:.5rem;padding:.6rem .25rem;color:var(--tinta);background:var(--panel);border-color:var(--borde)}

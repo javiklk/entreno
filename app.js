@@ -1,5 +1,6 @@
 import * as R from './reglas.js';
 import * as D from './datos.js';
+import * as I from './imagenes.js';
 
 const { VERSION, PREFIJO, ARCHIVOS } = self.APP;
 const $ = (s, en = document) => en.querySelector(s);
@@ -103,37 +104,18 @@ function pintar(y = 0) {
 }
 
 /* ---------- Inicio ---------- */
-const DIBUJOS = {
-  historial: '<rect x="8" y="14" width="84" height="78" rx="8"/><path d="M8 36h84M30 6v16M70 6v16M26 54h8M46 54h8M66 54h8M26 73h8M46 73h8"/>',
-  progreso: '<path d="M8 8v84h84M22 72l20-22 16 12 30-40M70 20h20v20"/>',
-  perfil: '<circle cx="50" cy="32" r="22"/><path d="M8 94c2-28 20-38 42-38s40 10 42 38"/>',
-};
-function dibujo(nombre) {
-  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  s.setAttribute('viewBox', '0 0 100 100'); s.setAttribute('aria-hidden', 'true');
-  s.innerHTML = DIBUJOS[nombre];
-  return s;
-}
-function inicio() {
-  const tarjeta = (destino, texto, fondo) => h('button', { type: 'button', class: 'tarjeta t-' + destino, onclick: () => ir(destino) }, fondo, h('span', {}, texto));
-  return h('nav', { class: 'tarjetas', 'aria-label': 'Secciones' },
-    tarjeta('actividades', 'Actividades', h('img', { src: 'img/portada.webp', alt: '' })),
-    tarjeta('historial', 'Historial', dibujo('historial')),
-    tarjeta('progreso', 'Progreso', dibujo('progreso')),
-    tarjeta('perfil', 'Perfil', dibujo('perfil')));
-}
-function actividades() {
-  return h('div', { class: 'tarjetas dos' },
-    h('button', { type: 'button', class: 'tarjeta t-actividades', onclick: () => ir('gimnasio') }, h('img', { src: 'img/portada.webp', alt: '' }), h('span', {}, 'Gimnasio')),
-    h('div', { class: 'proximo' }, h('h2', {}, 'Otros deportes'), h('p', {}, 'Carrera, bicicleta y natación llegarán en una próxima versión.')));
-}
+const tarjeta = (destino, texto, fondo) => h('button', { type: 'button', class: 'tarjeta t-' + fondo, onclick: () => ir(destino) },
+  h('img', { src: `img/inicio-${fondo}.webp`, alt: '' }), h('span', {}, texto));
+const inicio = () => h('nav', { class: 'tarjetas', 'aria-label': 'Secciones' },
+  [['actividades', 'Actividades'], ['historial', 'Historial'], ['progreso', 'Progreso'], ['perfil', 'Perfil']].map(([d, t]) => tarjeta(d, t, d)));
+const actividades = () => h('div', { class: 'tarjetas dos' }, tarjeta('gimnasio', 'Gimnasio', 'actividades'),
+  h('div', { class: 'proximo' }, h('h2', {}, 'Otros deportes'), h('p', {}, 'Carrera, bicicleta y natación llegarán en una próxima versión.')));
 const progreso = () => h('div', { class: 'proximo' }, h('h2', {}, 'Todavía no hay gráficas'),
   h('p', {}, 'Llegarán en una próxima versión, con todo lo que hayas apuntado hasta entonces. De momento puedes ver los registros en Historial y en cada ejercicio.'));
 
 /* ---------- Catálogo ---------- */
-const conImagen = (id) => ARCHIVOS.includes(`img/${id}.webp`);
-const mini = (e) => conImagen(e.id)
-  ? h('img', { class: 'mini', src: `img/${e.id}-mini.webp`, alt: '', width: 64, height: 64 })
+const mini = (e) => I.miniatura(e.id)
+  ? h('img', { class: 'mini', src: I.miniatura(e.id), alt: '', width: 72, height: 72 })
   : h('span', { class: 'mini vacia', 'aria-hidden': 'true' }, e.primary_group.slice(0, 2));
 function gimnasio() {
   const lista = h('div', {});
@@ -160,12 +142,16 @@ function gimnasio() {
 }
 
 /* ---------- Ficha y registro rápido ---------- */
+const ampliar = (src, alt) => abrirDialogo(h('div', { class: 'ampliada' }, h('img', { src, alt }),
+  h('button', { type: 'button', onclick: () => $('#dialogo').close('no') }, 'Cerrar')));
+const huecoBarra = (campo) => h('div', { class: 'barra' }, h('span', {}, 'Barra +'), campo, h('span', {}, 'kg'));
 function ficha(e) {
   const caja = h('div', {});
   let modo = R.tieneModos(e) ? R.ultimo(registrosDe(e.id))?.modo ?? 'dos' : null;
   const modelo = e.equipment_model ? `${e.equipment_model}${e.equipment_model_status === 'probable' ? ' (modelo por confirmar)' : ''}` : e.equipment;
   const cabecera = h('div', { class: 'cabecera' },
-    conImagen(e.id) ? h('img', { src: `img/${e.id}.webp`, alt: `Dibujo del ejercicio: ${e.name_es}`, width: 800, height: 440 }) : null,
+    h('div', { class: 'imagenes' }, [[I.foto(e.id), `Foto de la máquina: ${e.equipment}`], [I.dibujo(e.id), `Dibujo del movimiento: ${e.name_es}`]]
+      .filter(([src]) => src).map(([src, alt]) => h('button', { type: 'button', 'aria-label': `Ampliar. ${alt}`, onclick: () => ampliar(src, alt) }, h('img', { src, alt: '' })))),
     h('p', { class: 'suave' }, `${R.gruposDe(e).join(' y ')} · ${modelo}`));
 
   if (R.sinDefinir(e)) return [cabecera, h('div', { class: 'proximo' }, h('h2', {}, 'Todavía no se puede apuntar'),
@@ -182,6 +168,7 @@ function ficha(e) {
       ? h('select', { id: 'valor' }, h('option', { value: '' }, 'Elige la ayuda'), [...R.niveles(e)].reverse().map((n) => h('option', { value: String(n) }, `${R.numero(n)} kg`)))
       : h('input', { id: 'valor', type: 'text', inputMode: R.esNivel(e) ? 'numeric' : 'decimal', autocomplete: 'off', maxLength: 7 });
     campo.setAttribute('aria-describedby', 'explica error');
+    const conUnidad = R.conBarra(e) ? huecoBarra(campo) : campo;
     const guardar = async (v) => {
       if (guardando) return;
       const { valor, error: fallo } = R.leerValor(e, campo.value);
@@ -203,7 +190,7 @@ function ficha(e) {
       Object.entries(R.MODOS).map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(k === modo), onclick: () => { modo = k; llenar(); } }, t)));
     caja.replaceChildren(...[h('dl', { class: 'cifras' }, dato('Última vez', u), dato(R.esAsistida(e) ? 'Récord (menos ayuda)' : 'Récord', m)),
       selector,
-      h('label', { htmlFor: 'valor' }, R.etiqueta(e)), h('p', { class: 'suave', id: 'explica' }, R.explicacion(e)), campo, error,
+      h('label', { htmlFor: 'valor' }, R.etiqueta(e)), h('p', { class: 'suave', id: 'explica' }, R.explicacion(e)), conUnidad, error,
       h('p', { class: 'pregunta', id: 'pregunta' }, '¿Cómo te ha resultado? Al pulsar se guarda.'),
       h('div', { class: 'valorar', role: 'group', 'aria-labelledby': 'pregunta' }, Object.entries(R.VALORACIONES).map(([k, [emoji, t]]) =>
         h('button', { type: 'button', onclick: () => guardar(k) }, h('span', { 'aria-hidden': 'true' }, emoji), t))),
@@ -250,7 +237,7 @@ async function editar(r) {
     d.close('guardar');
   };
   const que = await abrirDialogo(h('div', {}, h('h2', {}, e.name_es),
-    h('label', { htmlFor: 'e-valor' }, R.etiqueta(e)), campo,
+    h('label', { htmlFor: 'e-valor' }, R.etiqueta(e)), R.conBarra(e) ? huecoBarra(campo) : campo,
     modo && h('label', { htmlFor: 'e-modo' }, 'Cómo lo hiciste'), modo,
     h('label', { htmlFor: 'e-val' }, 'Valoración'), val,
     h('label', { htmlFor: 'e-fecha' }, 'Fecha y hora'), fecha, error,
@@ -310,7 +297,7 @@ function perfil() {
       opciones('letra', 'Tamaño de letra', [['normal', 'Normal'], ['grande', 'Grande'], ['enorme', 'Muy grande']], 'normal')),
     h('section', {}, h('h2', {}, 'Tus datos'), form),
     h('section', {}, h('h2', {}, 'Acerca de'), h('p', {}, `Entreno, versión ${VERSION}. `, h('span', { id: 'offline' }, '')),
-      h('p', { class: 'suave' }, 'Dibujos de ejercicios: Everkinetic, adaptados. Licencia Creative Commons Atribución-CompartirIgual 4.0 (creativecommons.org/licenses/by-sa/4.0).'),
+      h('p', { class: 'suave' }, 'Fotos de máquinas: SALTER, usadas con permiso. Esta app no es de SALTER. Parte de los dibujos: Everkinetic, adaptados, con licencia Creative Commons Atribución-CompartirIgual 4.0 (creativecommons.org/licenses/by-sa/4.0).'),
       h('button', { type: 'button', class: 'sec peligro', onclick: reiniciar }, 'Borrar todos los datos')),
     (comprobarOffline(), ''),
   ];
@@ -377,7 +364,7 @@ async function iniciar() {
   navigator.serviceWorker?.register('sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch(() => {});
   try {
     const r = await fetch('catalogo.json');
-    catalogo = (await r.json()).strength_exercises;
+    catalogo = (await r.json()).strength_exercises.map((e) => ({ ...e, name_es: e.name_es.replace(' (denominación provisional)', '') }));
     await recargar();
   } catch (e) {
     pantalla.replaceChildren(h('div', { class: 'proximo' }, h('h2', {}, 'No se han podido abrir tus datos'),

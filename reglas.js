@@ -7,6 +7,7 @@ export const gruposDe = (e) => [e.primary_group, ...e.secondary_groups];
 export const tieneModos = (e) => e.execution_mode_separate_sequence === true;
 export const sinDefinir = (e) => e.measurement_type === 'pending_definition';
 export const esNivel = (e) => e.measurement_type === 'cable_stack_level';
+export const conBarra = (e) => e.measurement_type === 'weight_added_excluding_bar';
 export const esAsistida = (e) => e.assisted === true;
 export const niveles = (e) => e.assistance_levels_kg ?? null;
 
@@ -15,18 +16,19 @@ export const numero = (n) => String(Math.round(n * 100) / 100).replace('.', ',')
 export function explicacion(e) {
   const lado = e.laterality === 'unilateral_per_side' || tieneModos(e) ? ` Apunta ${esNivel(e) ? 'el nivel' : 'el peso'} de un lado, sin sumar los dos.` : '';
   switch (e.measurement_type) {
-    case 'weight_added_excluding_bar': return 'Kilos de discos en total, sin contar la barra.';
+    case 'weight_added_excluding_bar': return 'Escribe solo los kilos de los discos, sumando los dos lados.';
     case 'dumbbell_each': return 'Kilos de una mancuerna, no la suma de las dos.';
     case 'cable_stack_level': return `Número de nivel de la polea. Cada nivel son ${numero(e.kg_per_level)} kg.${lado}`;
     case 'assistance_level': return 'Kilos de ayuda que marca la máquina. Menos ayuda es mejor.';
     default: return `Kilos que marca la máquina.${lado}`;
   }
 }
-export const etiqueta = (e) => esNivel(e) ? 'Nivel' : esAsistida(e) ? 'Ayuda (kg)' : 'Peso (kg)';
+export const etiqueta = (e) => esNivel(e) ? 'Nivel' : esAsistida(e) ? 'Ayuda (kg)' : conBarra(e) ? 'Discos' : 'Peso (kg)';
 
 export function textoValor(e, valor) {
   if (esNivel(e)) return `Nivel ${numero(valor)} (${numero(valor * e.kg_per_level)} kg)`;
   if (esAsistida(e)) return `${numero(valor)} kg de ayuda`;
+  if (conBarra(e)) return valor === 0 ? 'Solo la barra' : `Barra + ${numero(valor)} kg`;
   return `${numero(valor)} kg`;
 }
 
@@ -39,7 +41,7 @@ export function leerValor(e, texto) {
   if (esNivel(e) && (!Number.isInteger(valor) || valor < 1 || valor > 100)) return { error: 'El nivel tiene que ser un número entero, desde 1.' };
   if (niveles(e) && !niveles(e).includes(valor)) return { error: 'Ese nivel de ayuda no existe en la máquina.' };
   // Con barra, 0 significa la barra sola.
-  if (valor === 0 && e.measurement_type !== 'weight_added_excluding_bar') return { error: 'El peso tiene que ser mayor que 0.' };
+  if (valor === 0 && !conBarra(e)) return { error: 'El peso tiene que ser mayor que 0.' };
   if (valor > 1000) return { error: 'Ese peso es demasiado alto. Revísalo.' };
   return { valor };
 }
