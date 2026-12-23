@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; connect-src 'self'; form-action 'none'">
+<title>Entreno</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-title" content="Entreno">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono-192.png">
+<link rel="apple-touch-icon" href="icono-180.png">
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<header id="barra" hidden>
+  <button id="volver" type="button" aria-label="Volver"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8"/></svg></button>
+  <h1 id="titulo" tabindex="-1"></h1>
+</header>
+<main id="pantalla"></main>
+<div id="aviso" role="status" aria-live="polite" hidden><span></span><button type="button" hidden>Deshacer</button></div>
+<dialog id="dialogo"></dialog>
+<noscript>Esta app necesita JavaScript.</noscript>
+<script src="version.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

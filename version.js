@@ -1,0 +1,6 @@
+// Única lista de versión y archivos: la usan la app y el servicio que la guarda para usarla sin conexión.
+self.APP = {
+  VERSION: '0.1',
+  PREFIJO: 'entreno-app-',
+  ARCHIVOS: ["./", "version.js", "app.js", "catalogo.json", "datos.js", "estilos.css", "icono-180.png", "icono-192.png", "icono-512.png", "img/BIC-001-mini.webp", "img/BIC-001.webp", "img/BIC-002-mini.webp", "img/BIC-002.webp", "img/BIC-003-mini.webp", "img/BIC-003.webp", "img/ESP-004-mini.webp", "img/ESP-004.webp", "img/ESP-007-mini.webp", "img/ESP-007.webp", "img/HMB-003-mini.webp", "img/HMB-003.webp", "img/PEC-001-mini.webp", "img/PEC-001.webp", "img/PEC-002-mini.webp", "img/PEC-002.webp", "img/PEC-003-mini.webp", "img/PEC-003.webp", "img/PEC-004-mini.webp", "img/PEC-004.webp", "img/PEC-009-mini.webp", "img/PEC-009.webp", "img/PIE-001-mini.webp", "img/PIE-001.webp", "img/PIE-002-mini.webp", "img/PIE-002.webp", "img/PIE-004-mini.webp", "img/PIE-004.webp", "img/PIE-005-mini.webp", "img/PIE-005.webp", "img/PIE-006-mini.webp", "img/PIE-006.webp", "img/PIE-007-mini.webp", "img/PIE-007.webp", "img/TRI-001-mini.webp", "img/TRI-001.webp", "img/TRI-002-mini.webp", "img/TRI-002.webp", "img/portada.webp", "index.html", "manifest.webmanifest", "reglas.js"],
+};
