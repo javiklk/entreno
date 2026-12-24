@@ -1,15 +1,19 @@
 // Datos guardados en el móvil (IndexedDB). Nada sale de aquí salvo la copia que guarda el usuario.
-const ALMACENES = ['registros', 'borrados', 'ajustes'];
+const ALMACENES = ['registros', 'actividades', 'medidas', 'borrados', 'ajustes'];
 let conexion;
 function abrir() {
   conexion ??= new Promise((ok, mal) => {
-    const r = indexedDB.open('entreno-app', 1);
+    const r = indexedDB.open('entreno-app', 2);
     r.onupgradeneeded = (ev) => {
       // Cada cambio futuro de estructura añade aquí su paso, sin tocar los anteriores.
       if (ev.oldVersion < 1) {
         r.result.createObjectStore('registros', { keyPath: 'id' });
         r.result.createObjectStore('borrados', { keyPath: 'id' });
         r.result.createObjectStore('ajustes', { keyPath: 'clave' });
+      }
+      if (ev.oldVersion < 2) {
+        r.result.createObjectStore('actividades', { keyPath: 'id' });
+        r.result.createObjectStore('medidas', { keyPath: 'id' });
       }
     };
     r.onsuccess = () => {
@@ -33,16 +37,16 @@ async function operar(modo, accion) {
 }
 export const leerTodo = () => operar('readonly', (s) => {
   const p = Object.fromEntries(ALMACENES.map((a) => [a, s[a].getAll()]));
-  return () => ({ registros: p.registros.result, borrados: p.borrados.result,
+  return () => ({ registros: p.registros.result, actividades: p.actividades.result, medidas: p.medidas.result, borrados: p.borrados.result,
     ajustes: Object.fromEntries(p.ajustes.result.map((x) => [x.clave, x.valor])) });
 });
-export const guardarRegistro = (r) => operar('readwrite', (s) => { s.registros.put(r); s.borrados.delete(r.id); });
+// almacen: 'registros' (gimnasio), 'actividades' (otros deportes) o 'medidas' (peso corporal).
+export const guardar = (almacen, x) => operar('readwrite', (s) => { s[almacen].put(x); s.borrados.delete(x.id); });
 // Se recuerda lo borrado para que no reaparezca al juntar copias en el futuro.
-export const borrarRegistro = (id) => operar('readwrite', (s) => { s.registros.delete(id); s.borrados.put({ id, fecha: new Date().toISOString() }); });
+export const borrar = (almacen, id) => operar('readwrite', (s) => { s[almacen].delete(id); s.borrados.put({ id, fecha: new Date().toISOString() }); });
 export const guardarAjuste = (clave, valor) => operar('readwrite', (s) => { s.ajustes.put({ clave, valor }); });
-export const sustituirTodo = ({ registros, borrados, ajustes }) => operar('readwrite', (s) => {
+export const sustituirTodo = (d) => operar('readwrite', (s) => {
   for (const a of ALMACENES) s[a].clear();
-  registros.forEach((r) => s.registros.put(r));
-  borrados.forEach((b) => s.borrados.put(b));
-  Object.entries(ajustes).forEach(([clave, valor]) => s.ajustes.put({ clave, valor }));
+  for (const a of ['registros', 'actividades', 'medidas', 'borrados']) d[a].forEach((x) => s[a].put(x));
+  Object.entries(d.ajustes).forEach(([clave, valor]) => s.ajustes.put({ clave, valor }));
 });

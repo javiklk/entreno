@@ -66,9 +66,9 @@ export function porDias(registros) {
 }
 
 // Toca recordar la copia: hay algo sin copiar y ha pasado al menos una semana.
-export function tocaCopia({ registros, ajustes }, ahora) {
+export function tocaCopia({ registros, actividades = [], medidas = [], ajustes }, ahora) {
   const copia = ajustes.ultimaCopia ?? '';
-  const nuevos = registros.filter((r) => r.modificado > copia).map((r) => r.modificado).sort();
+  const nuevos = [...registros, ...actividades, ...medidas].filter((r) => r.modificado > copia).map((r) => r.modificado).sort();
   if (!nuevos.length || (ajustes.avisoCopia ?? '') === diaDe(ahora)) return false;
   return ahora - new Date(copia || nuevos[0]) >= 7 * 864e5;
 }
@@ -125,12 +125,12 @@ export function sugerencia(e, registros, modalidad, hoy) {
 
 /* ---------- Copias ---------- */
 export const FORMATO = 'entreno-copia';
-export const VERSION_FORMATO = 1;
+export const VERSION_FORMATO = 2; // la 2 añade actividades y medidas; las copias de la 1 se siguen recuperando
 const fechaOk = (t) => typeof t === 'string' && !Number.isNaN(Date.parse(t));
 const objeto = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 
-export function crearCopia({ registros, borrados, ajustes }, version, ahora = new Date()) {
-  return { formato: FORMATO, versionFormato: VERSION_FORMATO, versionApp: version, creada: ahora.toISOString(), registros, borrados, ajustes };
+export function crearCopia({ registros, actividades, medidas, borrados, ajustes }, version, ahora = new Date()) {
+  return { formato: FORMATO, versionFormato: VERSION_FORMATO, versionApp: version, creada: ahora.toISOString(), registros, actividades, medidas, borrados, ajustes };
 }
 export function validarCopia(texto, catalogo) {
   let c;
@@ -138,13 +138,18 @@ export function validarCopia(texto, catalogo) {
   if (c?.formato !== FORMATO) throw new Error('este archivo no es una copia de Entreno.');
   if (!Number.isInteger(c.versionFormato) || c.versionFormato < 1) throw new Error('la copia está dañada.');
   if (c.versionFormato > VERSION_FORMATO) throw new Error('la copia es de una versión más nueva. Actualiza la app y vuelve a probar.');
+  if (c.versionFormato === 1) { c.actividades = []; c.medidas = []; }
   const ejercicios = new Map(catalogo.map((e) => [e.id, e]));
   const ids = new Set();
-  const registroOk = (r) => objeto(r) && typeof r.id === 'string' && r.id && !ids.has(r.id) && ids.add(r.id) &&
+  const comun = (r) => objeto(r) && typeof r.id === 'string' && r.id && !ids.has(r.id) && ids.add(r.id) && fechaOk(r.fecha) && fechaOk(r.creado) && /^\d{4}-\d{2}-\d{2}$/.test(r.dia);
+  const positivo = (n) => typeof n === 'number' && n > 0 && Number.isFinite(n);
+  const actividadOk = (a) => comun(a) && ['running', 'cycling', 'swimming'].includes(a.deporte) && positivo(a.distancia) && positivo(a.segundos) &&
+    (a.terreno === null || typeof a.terreno === 'string') && (a.desnivel === null || (typeof a.desnivel === 'number' && a.desnivel >= 0)) && typeof a.notas === 'string';
+  const registroOk = (r) => comun(r) &&
     ejercicios.has(r.ejercicio) && typeof r.valor === 'number' && r.valor >= 0 && r.valor <= 1000 &&
-    Object.hasOwn(VALORACIONES, r.valoracion) && fechaOk(r.fecha) && fechaOk(r.creado) &&
-    /^\d{4}-\d{2}-\d{2}$/.test(r.dia) && (tieneModos(ejercicios.get(r.ejercicio)) ? Object.hasOwn(MODOS, r.modo) : r.modo === null);
+    Object.hasOwn(VALORACIONES, r.valoracion) && (tieneModos(ejercicios.get(r.ejercicio)) ? Object.hasOwn(MODOS, r.modo) : r.modo === null);
   const bien = fechaOk(c.creada) && Array.isArray(c.registros) && c.registros.every(registroOk) &&
+    Array.isArray(c.actividades) && c.actividades.every(actividadOk) && Array.isArray(c.medidas) && c.medidas.every((m) => comun(m) && positivo(m.peso)) &&
     Array.isArray(c.borrados) && c.borrados.every((b) => objeto(b) && typeof b.id === 'string' && fechaOk(b.fecha)) && objeto(c.ajustes);
   if (!bien) throw new Error('la copia está incompleta o dañada.');
   return c;
