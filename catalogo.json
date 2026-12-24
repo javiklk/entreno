@@ -1,6 +1,6 @@
 {
   "catalog_name": "Catálogo inicial de ejercicios y actividades deportivas",
-  "version": "1.3",
+  "version": "1.4",
   "language": "es",
   "source_of_truth": "Decisiones y descripciones aportadas por el usuario durante el diseño funcional.",
   "catalog_rules": [
@@ -628,14 +628,12 @@
       "equipment_model": null,
       "equipment_model_status": null,
       "measurement_type": "dumbbell_each",
-      "increment": null,
-      "increment_unit": null,
+      "increment": 2.5,
+      "increment_unit": "kg_por_mancuerna",
       "load_convention": "Registrar el peso de una mancuerna, no la suma de ambas.",
       "assisted": false,
-      "details_es": "Encogimientos de hombros con mancuernas. El incremento habitual para la recomendación automática está pendiente.",
-      "unresolved_items": [
-        "Definir incremento habitual de las mancuernas si resulta necesario para las sugerencias de progresión."
-      ],
+      "details_es": "Encogimientos de hombros con mancuernas.",
+      "unresolved_items": [],
       "exercise_definition_status": "confirmado",
       "record_status_semantics": "Estado de identificación del movimiento y sus convenciones; no sustituye equipment_model_status.",
       "laterality": "not_applicable",
@@ -674,14 +672,13 @@
       "equipment_model": null,
       "equipment_model_status": null,
       "measurement_type": "weight_added_excluding_bar",
-      "increment": null,
+      "increment": 5,
       "increment_unit": "kg_total",
-      "load_convention": "Registrar únicamente los discos añadidos; no incluir el peso de la barra.",
+      "load_convention": "Registrar únicamente los discos añadidos; no incluir el peso de la barra. Incremento total de 5 kg (2,5 kg por lado).",
       "assisted": false,
-      "details_es": "El usuario describe recoger la barra desde el suelo, llevarla a la zona del pecho y empujarla por encima de la cabeza estando de pie, sin impulso de piernas. Nombre técnico e incremento pendientes.",
+      "details_es": "El usuario describe recoger la barra desde el suelo, llevarla a la zona del pecho y empujarla por encima de la cabeza estando de pie, sin impulso de piernas. Nombre técnico pendiente.",
       "unresolved_items": [
-        "Confirmar denominación del movimiento.",
-        "Definir incremento de carga."
+        "Confirmar denominación del movimiento."
       ],
       "exercise_definition_status": "pendiente",
       "record_status_semantics": "Estado de identificación del movimiento; la identificación técnica y el criterio de carga siguen pendientes.",
@@ -938,8 +935,7 @@
     }
   ],
   "pending_global_checks": [
-    "Confirmar el nombre técnico y el incremento de HMB-005 (cargada y press).",
-    "Definir el incremento habitual de HMB-003 (encogimientos con mancuernas) si hace falta para sugerencias automáticas.",
+    "Confirmar el nombre técnico de HMB-005 (cargada y press).",
     "Confirmar si en la máquina asistida se puede hacer el ejercicio sin asistencia.",
     "Confirmar si la máquina lumbar SALTER M-2049 es independiente de la M-2048 DUAL abdominal.",
     "Revisar los modelos SALTER señalados como probables solo cuando haya ocasión de comprobarlos en el gimnasio."
@@ -953,7 +949,8 @@
     "Added explicit laterality metadata and a fixed-image policy. User photo uploads are not allowed.",
     "v1.1 revisión final: Fácil rompe la racha Normal; selección diaria distingue carga convencional y asistencia; estado Sin asistencia pendiente de confirmación; descripciones añadidas a PIE-004 y PIE-005.",
     "v1.2 (23-12-2026): HMB-006 confirmado por el usuario como rotación externa, 5 kg por nivel. Escala asistida de PEC-007 y ESP-001 confirmada con fotografía: 15 niveles, de 5 a 110 kg; se retira 117,5 porque no existe en la foto. «Sin asistencia» sigue pendiente. El usuario confirma modos unilateral y bilateral en TRI-002. Tras más de 21 días, una primera sesión Normal cuenta como primera Normal de la nueva racha. Estados unificados en español.",
-    "v1.3 (23-12-2026): en HMB-005 se registran solo los discos, como en los demás ejercicios con barra; la app muestra «barra + ___ kg». Imágenes: fotos de SALTER con permiso, según indica el usuario, y dibujos."
+    "v1.3 (23-12-2026): en HMB-005 se registran solo los discos, como en los demás ejercicios con barra; la app muestra «barra + ___ kg». Imágenes: fotos de SALTER con permiso, según indica el usuario, y dibujos.",
+    "v1.4: incrementos confirmados por el usuario: HMB-003, 2,5 kg por mancuerna; HMB-005, 5 kg en total (disco más pequeño de 2,5 kg por lado)."
   ],
   "image_policy": {
     "type": "fixed_bundled_asset_catalog",

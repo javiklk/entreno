@@ -123,9 +123,45 @@ export function sugerencia(e, registros, modalidad, hoy) {
     : racha === 1 ? 'La última vez te resultó Normal.' : `Llevas ${racha} veces seguidas en Normal.` };
 }
 
+/* ---------- Ejercicios y grupos propios ---------- */
+export const TIPOS_PESO = {
+  machine_weight: ['Máquina', 'Se apuntan los kilos que marca la máquina.', '5'],
+  dumbbell_each: ['Mancuernas', 'Se apuntan los kilos de una mancuerna.', '2,5'],
+  weight_added_excluding_bar: ['Barra con discos', 'Se apuntan solo los discos, sumando los dos lados.', '5'],
+  cable_stack_level: ['Polea con niveles', 'Se apunta el número de nivel de la polea.', '5'],
+  assistance_level: ['Máquina con ayuda', 'Se apuntan los kilos de ayuda. Menos ayuda es mejor.', '5'],
+};
+const kilos = (t) => { const x = String(t ?? '').trim().replace(',', '.'); return /^\d+(\.\d{1,2})?$/.test(x) && Number(x) > 0 && Number(x) <= 1000 ? Number(x) : null; };
+export function escalaAyuda(min, max, paso) {
+  const [a, b, p] = [min, max, paso].map(kilos);
+  if (!a || !b || !p || b < a || (b - a) / p > 60) return null;
+  return Array.from({ length: Math.floor((b - a) / p + 1e-6) + 1 }, (_, i) => Math.round((a + i * p) * 100) / 100);
+}
+// f: textos del formulario. usados: valores ya apuntados. Devuelve { ejercicio } o { error, campo }.
+export function crearPropio(f, id, { nombres = [], usados = [] } = {}) {
+  const nombre = f.nombre.trim().replace(/\s+/g, ' ');
+  if (!nombre) return { error: 'Escribe el nombre del ejercicio.', campo: 'nombre' };
+  if (nombres.some((n) => n.toLowerCase() === nombre.toLowerCase())) return { error: 'Ya hay un ejercicio con ese nombre.', campo: 'nombre' };
+  const e = { id, propio: true, name_es: nombre, primary_group: f.grupo, secondary_groups: [], equipment: TIPOS_PESO[f.tipo][0], equipment_model: null, measurement_type: f.tipo,
+    increment: null, assisted: f.tipo === 'assistance_level', laterality: 'not_applicable', execution_mode_separate_sequence: false, imagen: f.imagen || null };
+  if (e.assisted) {
+    e.assistance_levels_kg = escalaAyuda(f.min, f.max, f.paso);
+    if (!e.assistance_levels_kg) return { error: 'Revisa la ayuda: la más baja, la más alta y de cuánto en cuánto va.', campo: 'min' };
+    const falta = usados.find((v) => !e.assistance_levels_kg.includes(v));
+    if (falta !== undefined) return { error: `Ya has apuntado ${numero(falta)} kg de ayuda y con estos números no saldría.`, campo: 'min' };
+  } else if (esNivel(e)) {
+    e.kg_per_level = kilos(f.paso); e.increment = 1;
+    if (!e.kg_per_level) return { error: 'Escribe cuántos kilos es cada nivel, por ejemplo 5.', campo: 'paso' };
+  } else if (f.paso.trim()) {
+    e.increment = kilos(f.paso);
+    if (!e.increment) return { error: 'Escribe de cuánto en cuánto sube, por ejemplo 2,5, o déjalo vacío.', campo: 'paso' };
+  }
+  return { ejercicio: e };
+}
+
 /* ---------- Copias ---------- */
 export const FORMATO = 'entreno-copia';
-export const VERSION_FORMATO = 2; // la 2 añade actividades y medidas; las copias de la 1 se siguen recuperando
+export const VERSION_FORMATO = 3; // la 2 añadió actividades y medidas; la 3, ejercicios y grupos propios. Las anteriores se siguen recuperando
 const fechaOk = (t) => typeof t === 'string' && !Number.isNaN(Date.parse(t));
 const objeto = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 
@@ -139,16 +175,23 @@ export function validarCopia(texto, catalogo) {
   if (!Number.isInteger(c.versionFormato) || c.versionFormato < 1) throw new Error('la copia está dañada.');
   if (c.versionFormato > VERSION_FORMATO) throw new Error('la copia es de una versión más nueva. Actualiza la app y vuelve a probar.');
   if (c.versionFormato === 1) { c.actividades = []; c.medidas = []; }
-  const ejercicios = new Map(catalogo.map((e) => [e.id, e]));
   const ids = new Set();
   const comun = (r) => objeto(r) && typeof r.id === 'string' && r.id && !ids.has(r.id) && ids.add(r.id) && fechaOk(r.fecha) && fechaOk(r.creado) && /^\d{4}-\d{2}-\d{2}$/.test(r.dia);
   const positivo = (n) => typeof n === 'number' && n > 0 && Number.isFinite(n);
+  const lista = (x) => x === undefined || Array.isArray(x);
+  const propios = objeto(c.ajustes) && lista(c.ajustes.propios) ? c.ajustes.propios ?? [] : null; const grupos = objeto(c.ajustes) && lista(c.ajustes.grupos) ? c.ajustes.grupos ?? [] : null;
+  const propioOk = (e) => objeto(e) && e.propio === true && typeof e.id === 'string' && e.id.startsWith('MIO-') && typeof e.name_es === 'string' && e.name_es && GRUPOS.includes(e.primary_group) &&
+    Array.isArray(e.secondary_groups) && e.secondary_groups.every((g) => GRUPOS.includes(g)) && Object.hasOwn(TIPOS_PESO, e.measurement_type) && (e.increment === null || positivo(e.increment)) && (e.imagen === null || typeof e.imagen === 'string') &&
+    e.assisted === (e.measurement_type === 'assistance_level') && (!e.assisted || (Array.isArray(e.assistance_levels_kg) && e.assistance_levels_kg.length > 0 && e.assistance_levels_kg.every(positivo))) && (!esNivel(e) || positivo(e.kg_per_level));
+  const propiosBien = propios !== null && propios.every(propioOk) && new Set(propios.map((e) => e.id)).size === propios.length;
+  const ejercicios = new Map([...catalogo, ...(propiosBien ? propios : [])].map((e) => [e.id, e]));
+  const grupoOk = (g) => objeto(g) && typeof g.id === 'string' && typeof g.nombre === 'string' && Array.isArray(g.ejercicios) && g.ejercicios.every((id) => ejercicios.has(id));
   const actividadOk = (a) => comun(a) && ['running', 'cycling', 'swimming'].includes(a.deporte) && positivo(a.distancia) && positivo(a.segundos) &&
     (a.terreno === null || typeof a.terreno === 'string') && (a.desnivel === null || (typeof a.desnivel === 'number' && a.desnivel >= 0)) && typeof a.notas === 'string';
   const registroOk = (r) => comun(r) &&
     ejercicios.has(r.ejercicio) && typeof r.valor === 'number' && r.valor >= 0 && r.valor <= 1000 &&
     Object.hasOwn(VALORACIONES, r.valoracion) && (tieneModos(ejercicios.get(r.ejercicio)) ? Object.hasOwn(MODOS, r.modo) : r.modo === null);
-  const bien = fechaOk(c.creada) && Array.isArray(c.registros) && c.registros.every(registroOk) &&
+  const bien = propiosBien && grupos !== null && grupos.every(grupoOk) && fechaOk(c.creada) && Array.isArray(c.registros) && c.registros.every(registroOk) &&
     Array.isArray(c.actividades) && c.actividades.every(actividadOk) && Array.isArray(c.medidas) && c.medidas.every((m) => comun(m) && positivo(m.peso)) &&
     Array.isArray(c.borrados) && c.borrados.every((b) => objeto(b) && typeof b.id === 'string' && fechaOk(b.fecha)) && objeto(c.ajustes) &&
     (c.ajustes.nombres === undefined || (objeto(c.ajustes.nombres) && Object.values(c.ajustes.nombres).every((n) => typeof n === 'string')));

@@ -12,7 +12,7 @@ function marcas(min, max, cuantas = 4, enteras = false) {
 const corto = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
 
 // puntos: [{ x (número), valor, eje (texto corto), titulo, detalle }]
-function montar({ puntos, tipo, nombre, unidad = '', arrastrar = true }) {
+function montar({ puntos, tipo, nombre, unidad = '', arrastrar = true, tabla: conTabla = true }) {
   const vals = puntos.map((p) => p.valor); const barras = tipo === 'barras';
   let min = barras ? 0 : Math.min(...vals); let max = Math.max(...vals);
   if (!barras && min === max) { min -= 5; max += 5; }
@@ -49,7 +49,7 @@ function montar({ puntos, tipo, nombre, unidad = '', arrastrar = true }) {
   svg.addEventListener('keydown', (ev) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[ev.key]; if (d) { ev.preventDefault(); elegir(sel + d); } });
   elegir(n - 1);
   const tabla = html('table', '', html('tbody', '', ...[...puntos].reverse().map((p) => html('tr', '', html('th', '', p.detalle), html('td', '', p.titulo)))));
-  return html('figure', 'figura', lectura, ...(unidad ? [html('small', 'unidad', unidad)] : []), svg, html('details', '', html('summary', '', 'Ver los datos'), tabla));
+  return html('figure', 'figura', lectura, ...(unidad ? [html('small', 'unidad', unidad)] : []), svg, ...(conTabla ? [html('details', '', html('summary', '', 'Ver los datos'), tabla)] : []));
 }
 export const linea = (o) => montar({ ...o, tipo: 'linea' });
 export const barras = (o) => montar({ ...o, tipo: 'barras' });

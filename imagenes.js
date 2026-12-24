@@ -7,6 +7,10 @@ const POR_FOTO = {
 };
 const FOTOS = Object.fromEntries(Object.entries(POR_FOTO).flatMap(([f, ids]) => ids.map((id) => [id, `foto-${f}`])));
 const existe = (n) => self.APP.ARCHIVOS.includes(`img/${n}.webp`);
-export const foto = (id) => FOTOS[id] && existe(FOTOS[id]) ? `img/${FOTOS[id]}.webp` : null;
-export const dibujo = (id) => existe(id) ? `img/${id}.webp` : null;
-export const miniatura = (id) => (foto(id) ?? dibujo(id))?.replace('.webp', '-mini.webp') ?? null;
+const ruta = (n) => (n && existe(n) ? `img/${n}.webp` : null);
+// Los ejercicios propios llevan una sola imagen, elegida entre las que ya trae la app.
+export const foto = (e) => (e.propio ? ruta(e.imagen) : ruta(FOTOS[e.id]));
+export const dibujo = (e) => (e.propio ? null : ruta(e.id));
+export const miniatura = (e) => (foto(e) ?? dibujo(e))?.replace('.webp', '-mini.webp') ?? null;
+export const galeria = () => self.APP.ARCHIVOS.map((a) => /^img\/(foto-.+|[A-Z]+-\d+)-mini\.webp$/.exec(a)?.[1]).filter(Boolean).sort((a, b) => b.startsWith('foto-') - a.startsWith('foto-'));
+export const usos = (n) => POR_FOTO[n.replace('foto-', '')] ?? [n];

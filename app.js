@@ -7,7 +7,8 @@ import * as G from './graficas.js';
 const { VERSION, PREFIJO, ARCHIVOS } = self.APP;
 const $ = (s, en = document) => en.querySelector(s);
 const pantalla = $('#pantalla');
-let catalogo = [];
+let base = []; // ejercicios que trae la app
+let catalogo = []; // esos y los propios
 let datos = { registros: [], actividades: [], medidas: [], borrados: [], ajustes: {} };
 let filtro = 'Todos';
 const scrolls = new Map();
@@ -54,7 +55,7 @@ function avisar(texto, { mal = false, deshacer = null } = {}) {
 async function intentar(accion) {
   try { return await accion(); } catch (e) { avisar('No se ha podido completar: ' + e.message, { mal: true }); return undefined; }
 }
-const recargar = async () => { datos = await D.leerTodo(); };
+const recargar = async () => { datos = await D.leerTodo(); catalogo = [...base, ...(datos.ajustes.propios ?? [])]; };
 
 function abrirDialogo(contenido, clase = '') {
   const d = $('#dialogo');
@@ -97,7 +98,7 @@ function ir(destino) {
 function volver() {
   if (nivel() > 0) { history.back(); return; }
   const desde = ruta();
-  const padre = desde.startsWith('repetir/') ? 'historial' : desde.startsWith('ejercicio/') ? 'gimnasio' : desde === 'gimnasio' || desde.startsWith('deporte/') ? 'actividades' : '';
+  const padre = desde.startsWith('repetir/') ? 'historial' : /^(ejercicio|grupo)/.test(desde) ? 'gimnasio' : desde === 'gimnasio' || desde.startsWith('deporte/') ? 'actividades' : '';
   history.replaceState({ n: 0 }, '', '#/' + padre);
   animar('atras', () => pintar());
 }
@@ -123,11 +124,12 @@ function pintar(y = 0) {
   const [p, id] = ruta().split('/');
   const e = p === 'ejercicio' ? ejercicio(id) : null; const dep = p === 'deporte' && Object.hasOwn(C.DEPORTES, id ?? '') ? id : null;
   const vistas = {
-    '': [null, inicio], actividades: ['Actividades', actividades], gimnasio: ['Gimnasio', gimnasio],
+    '': [null, inicio], actividades: ['Actividades', actividades], gimnasio: ['Gimnasio', gimnasio], 'ejercicio-nuevo': ['Nuevo ejercicio', () => formEjercicio()], 'grupo-nuevo': ['Nuevo grupo', () => formGrupo()],
     historial: ['Historial', historial], progreso: ['Progreso', progreso], perfil: ['Perfil', perfil],
   };
   const deDia = p === 'repetir' && delDia(id ?? '').length ? id : null;
-  const [titulo, vista] = deDia ? ['Repetir entrenamiento', () => repetir(deDia)] : e ? [e.name_es, () => ficha(e)] : dep ? [C.DEPORTES[dep].nombre, () => deporte(dep)] : vistas[p] ?? vistas[''];
+  const propio = p === 'ejercicio-editar' && ejercicio(id)?.propio ? ejercicio(id) : null; const grupo = p === 'grupo' ? misGrupos().find((g) => g.id === id) : null;
+  const [titulo, vista] = propio ? ['Editar ejercicio', () => formEjercicio(propio)] : grupo ? ['Editar grupo', () => formGrupo(grupo)] : deDia ? ['Repetir entrenamiento', () => repetir(deDia)] : e ? [e.name_es, () => ficha(e)] : dep ? [C.DEPORTES[dep].nombre, () => deporte(dep)] : vistas[p] ?? vistas[''];
   colorear(titulo === null);
   $('#barra').hidden = titulo === null;
   $('#titulo').textContent = titulo ?? '';
@@ -214,7 +216,8 @@ function deporte(dep) {
     else if (ruta() === desde) pintar();
   };
   return [h('dl', { class: 'cifras' }, dato('Última vez', lista[0]), dato('La más larga', larga, true)), h('section', {}, nodo, h('button', { type: 'button', onclick: guardar }, 'Guardar')),
-    lista.length ? h('section', {}, h('h2', {}, 'Anteriores'), h('ul', { class: 'lista' }, lista.map((a) => h('li', {}, h('button', { type: 'button', class: 'fila registro', 'aria-haspopup': 'dialog', onclick: () => editarActividad(a) },
+    lista.length ? cajaProgreso(null, lista.length > 1 ? G.linea({ nombre: `Evolución de ${c.nombre}`, unidad: c.metros ? 'Metros' : 'Kilómetros', tabla: false, puntos: [...lista].reverse().map((a) => ({ x: Date.parse(a.fecha), valor: c.metros ? a.distancia : a.distancia / 1000, eje: diaMes(a.dia), titulo: C.textoDistancia(dep, a.distancia), detalle: `${diaMes(a.dia)} · ${C.textoRitmo(dep, a.distancia, a.segundos)}` })) }) : null) : '',
+    lista.length ? h('section', {}, h('h2', {}, 'Tus datos'), listaCorta(lista.map((a) => h('li', {}, h('button', { type: 'button', class: 'fila registro', 'aria-haspopup': 'dialog', onclick: () => editarActividad(a) },
       h('span', { class: 'textos' }, h('strong', {}, C.textoDistancia(dep, a.distancia)), h('small', {}, resumenActividad(a)), a.notas ? h('small', {}, a.notas) : null), h('small', {}, fechaCorta(a.dia))))))) : ''];
 }
 // Diálogo común para corregir o borrar. leer() devuelve el registro corregido o null si hay algún error.
@@ -259,10 +262,9 @@ function evolucion(series) {
   if (!grupos.includes(grupoVisto)) { grupoVisto = grupos.find((g) => g === series[0].e.primary_group) ?? grupos[0]; serieVista = null; }
   const caja = h('div', {});
   const hoja = (s) => {
-    const anios = s.dias[0].dia.slice(0, 4) !== s.dias.at(-1).dia.slice(0, 4);
     return h('div', { class: 'hoja' }, h('button', { type: 'button', class: 'cual', 'aria-label': `Abrir ${s.nombre}`, onclick: () => ir('ejercicio/' + s.e.id) }, mini(s.e), h('span', { class: 'textos' }, h('strong', {}, s.e.name_es), s.modo ? h('small', {}, R.MODOS[s.modo]) : null), h('span', { class: 'flecha', 'aria-hidden': 'true' }, '›')),
       G.linea({ nombre: `Evolución de ${s.nombre}`, unidad: unidadDe(s.e), arrastrar: false,
-        puntos: s.dias.map((d) => ({ x: C.enMs(d.dia), valor: d.valor, eje: diaMes(d.dia), titulo: R.textoValor(s.e, d.valor), detalle: `${diaMes(d.dia, anios)} · ${R.VALORACIONES[d.valoracion][1]}` })) }));
+        puntos: puntosDe(s.e, s.dias) }));
   };
   const llenar = () => {
     const lista = series.filter((s) => R.gruposDe(s.e).includes(grupoVisto)); let i = Math.max(0, lista.findIndex((s) => s.clave === serieVista));
@@ -311,8 +313,8 @@ function contenidoProgreso() {
 }
 
 /* ---------- Catálogo ---------- */
-const mini = (e) => I.miniatura(e.id)
-  ? h('img', { class: 'mini', src: I.miniatura(e.id), alt: '', width: 104, height: 104 })
+const mini = (e) => I.miniatura(e)
+  ? h('img', { class: 'mini', src: I.miniatura(e), alt: '', width: 104, height: 104 })
   : h('span', { class: 'mini vacia', 'aria-hidden': 'true' }, e.primary_group.slice(0, 2));
 function filaEjercicio(e) {
   const u = R.ultimo(registrosDe(e.id)); const hecho = u?.dia === hoy();
@@ -326,19 +328,110 @@ function gimnasio() {
   const plan = g?.dia === hoy() && typeof g.de === 'string' ? planDe(g.de) : []; const hechos = plan.filter((x) => x.hecho).length;
   const seguir = hechos < plan.length ? h('button', { type: 'button', class: 'sec seguir', onclick: () => ir('repetir/' + g.de) }, `Sigue con tu entrenamiento: ${hechos} de ${plan.length} ›`) : '';
   const llenar = () => {
+    const mio = misGrupos().find((x) => 'g:' + x.id === filtro);
+    if (mio) {
+      const suyos = catalogo.filter((e) => mio.ejercicios.includes(e.id));
+      lista.replaceChildren(...R.GRUPOS.filter((m) => suyos.some((e) => e.primary_group === m)).map((m) => h('section', {}, h('h2', { class: 'grupo', 'data-g': R.GRUPOS.indexOf(m) }, m), h('ul', { class: 'lista' }, suyos.filter((e) => e.primary_group === m).map(filaEjercicio)))),
+        h('button', { type: 'button', class: 'sec', onclick: () => ir('grupo/' + mio.id) }, 'Editar este grupo'));
+      return;
+    }
+    if (filtro.startsWith('g:')) filtro = 'Todos'; // el grupo ya no existe
     const grupos = filtro === 'Todos' ? R.GRUPOS : [filtro];
     lista.replaceChildren(...grupos.map((g) => h('section', {}, h('h2', { class: 'grupo', 'data-g': R.GRUPOS.indexOf(g) }, g),
       // Con «Todos», cada ejercicio sale una vez, en su grupo principal.
       h('ul', { class: 'lista' }, catalogo.filter((e) => filtro === 'Todos' ? e.primary_group === g : R.gruposDe(e).includes(g)).map(filaEjercicio)))));
   };
-  const chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Grupo muscular' }, ['Todos', ...R.GRUPOS].map((g) =>
+  const chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Grupo muscular' }, [['Todos', 'Todos'], ...misGrupos().map((x) => ['g:' + x.id, '★ ' + x.nombre]), ...R.GRUPOS.map((x) => [x, x])].map(([g, texto]) =>
     h('button', { type: 'button', 'data-g': R.GRUPOS.indexOf(g), 'aria-pressed': String(filtro === g), onclick: (ev) => {
       filtro = g;
       for (const b of chips.children) b.setAttribute('aria-pressed', String(b === ev.currentTarget));
       llenar(); scrollTo(0, 0);
-    } }, g)));
+    } }, texto)));
+  const crear = h('div', { class: 'crear' }, h('button', { type: 'button', class: 'sec', onclick: () => ir('ejercicio-nuevo') }, '+ Ejercicio'), h('button', { type: 'button', class: 'sec', onclick: () => ir('grupo-nuevo') }, '+ Grupo'));
+  if (filtro.startsWith('g:') && !misGrupos().some((x) => 'g:' + x.id === filtro)) { filtro = 'Todos'; chips.firstChild.setAttribute('aria-pressed', 'true'); }
   llenar();
-  return [chips, seguir, lista];
+  return [chips, seguir, crear, lista];
+}
+
+/* ---------- Ejercicios y grupos propios ---------- */
+const misGrupos = () => datos.ajustes.grupos ?? [];
+const nuevoId = (prefijo) => prefijo + crypto.randomUUID().slice(0, 12);
+function formEjercicio(e) {
+  const rs = e ? registrosDe(e.id) : []; const niv = e?.assistance_levels_kg; const n = (x) => (x ? R.numero(x) : '');
+  let tipo = e?.measurement_type ?? 'machine_weight'; let imagen = e?.imagen ?? null;
+  const texto = (id, valor, props = {}) => h('input', { id: 'p-' + id, type: 'text', autocomplete: 'off', inputMode: 'decimal', maxLength: 6, value: valor, ...props });
+  const campos = { nombre: texto('nombre', e?.name_es ?? '', { inputMode: 'text', maxLength: 60, placeholder: 'Sentadilla con barra' }), paso: texto('paso', ''), min: texto('min', niv ? n(niv[0]) : ''), max: texto('max', niv ? n(niv.at(-1)) : '') };
+  campos.paso.value = e ? (niv ? n(niv.length > 1 ? niv[1] - niv[0] : 1) : R.esNivel(e) ? n(e.kg_per_level) : n(e.increment)) : R.TIPOS_PESO[tipo][2];
+  const grupo = h('select', { id: 'p-grupo' }, R.GRUPOS.map((g) => h('option', { value: g, selected: g === (e?.primary_group ?? filtro) }, g)));
+  const como = h('select', { id: 'p-tipo', disabled: rs.length > 0, onchange: () => { tipo = como.value; campos.paso.value = R.TIPOS_PESO[tipo][2]; ajustarTipo(); } }, Object.entries(R.TIPOS_PESO).map(([k, [t]]) => h('option', { value: k, selected: k === tipo }, t)));
+  const ayuda = h('p', { class: 'suave pista' }); const nombrePaso = h('label', { htmlFor: 'p-paso' }); const pistaPaso = h('p', { class: 'suave pista' });
+  const extremos = h('div', { class: 'pareja' }, h('div', {}, h('label', { htmlFor: 'p-min' }, 'Ayuda más baja'), campos.min), h('div', {}, h('label', { htmlFor: 'p-max' }, 'Ayuda más alta'), campos.max));
+  const ajustarTipo = () => {
+    const asistida = tipo === 'assistance_level'; const polea = tipo === 'cable_stack_level';
+    ayuda.textContent = R.TIPOS_PESO[tipo][1] + (rs.length ? ' No se puede cambiar porque ya has apuntado algo.' : '');
+    extremos.hidden = !asistida; nombrePaso.textContent = polea ? 'Kilos de cada nivel' : 'De cuánto en cuánto va (kg)';
+    const escala = asistida ? R.escalaAyuda(campos.min.value, campos.max.value, campos.paso.value) : null;
+    pistaPaso.textContent = asistida ? (escala ? `Podrás elegir: ${escala.map(R.numero).join(' · ')}` : 'Mira los números de la máquina.') : polea ? 'Lo pone en las placas de la polea.' : 'El asistente lo usa para decirte cuánto subir. Si no lo sabes, déjalo vacío.';
+  };
+  for (const c of [campos.min, campos.max, campos.paso]) c.addEventListener('input', ajustarTipo);
+  ajustarTipo();
+  const nombreImagen = (x) => I.usos(x).map((id) => ejercicio(id)?.name_es).filter(Boolean).join(', ');
+  const tira = h('div', { class: 'galeria', role: 'group', 'aria-label': 'Imagen' }, [null, ...I.galeria()].map((x) => h('button', { type: 'button', 'aria-pressed': String(x === imagen), 'aria-label': x ? `Imagen de ${nombreImagen(x)}` : 'Sin imagen', onclick: (ev) => {
+    imagen = x; for (const b of tira.children) b.setAttribute('aria-pressed', String(b === ev.currentTarget)); } }, x ? h('img', { src: `img/${x}-mini.webp`, alt: '', loading: 'lazy', width: 96, height: 96 }) : 'Sin imagen')));
+  const error = h('p', { class: 'error', role: 'alert' });
+  for (const c of Object.values(campos)) c.addEventListener('input', () => { error.textContent = ''; });
+  const guardar = async () => {
+    const { ejercicio: nuevo, error: fallo, campo } = R.crearPropio({ nombre: campos.nombre.value, grupo: grupo.value, tipo, paso: campos.paso.value, min: campos.min.value, max: campos.max.value, imagen }, e?.id ?? nuevoId('MIO-'),
+      { nombres: catalogo.filter((x) => x.id !== e?.id).map((x) => x.name_es), usados: rs.map((r) => r.valor) });
+    error.textContent = fallo ?? '';
+    if (fallo) { campos[campo].focus(); return; }
+    const propios = datos.ajustes.propios ?? [];
+    if (await intentar(async () => { await ajustar('propios', e ? propios.map((x) => (x.id === e.id ? nuevo : x)) : [...propios, nuevo]); return true; }) !== true) return;
+    if (e) volver(); else { history.replaceState({ n: nivel() }, '', '#/ejercicio/' + nuevo.id); animar('avanza', () => pintar()); }
+    if (e) avisar('Cambios guardados.');
+  };
+  const borrar = async () => {
+    if (!await confirmar('¿Borrar este ejercicio?', rs.length ? `Se borrará «${e.name_es}» y todo lo que has apuntado en él: ${cuantos(rs.length)}.` : `Se borrará «${e.name_es}».`, 'Borrar', true)) return;
+    const antes = datos; const fecha = new Date().toISOString();
+    const despues = { ...datos, registros: datos.registros.filter((r) => r.ejercicio !== e.id), borrados: [...datos.borrados, ...rs.map((r) => ({ id: r.id, fecha }))],
+      ajustes: { ...datos.ajustes, propios: datos.ajustes.propios.filter((x) => x.id !== e.id), grupos: misGrupos().map((g) => ({ ...g, ejercicios: g.ejercicios.filter((x) => x !== e.id) })) } };
+    await intentar(async () => {
+      await D.sustituirTodo(despues); await recargar();
+      if (nivel() >= 2) history.go(-2); else { history.replaceState({ n: 0 }, '', '#/gimnasio'); pintar(); }
+      avisar('Ejercicio borrado.', { deshacer: async () => { await D.sustituirTodo(antes); await recargar(); pintar(scrollY); } });
+    });
+  };
+  return [h('label', { htmlFor: 'p-nombre', class: 'primero' }, 'Nombre'), campos.nombre, h('label', { htmlFor: 'p-grupo' }, 'Grupo muscular'), grupo, h('label', { htmlFor: 'p-tipo' }, 'Con qué se hace'), como, ayuda, extremos, nombrePaso, campos.paso, pistaPaso,
+    h('p', { class: 'pregunta' }, 'Imagen'), h('p', { class: 'suave pista' }, 'Elige la que más se parezca.'), tira, error,
+    h('button', { type: 'button', onclick: guardar }, e ? 'Guardar cambios' : 'Crear ejercicio'), e ? h('button', { type: 'button', class: 'sec peligro', onclick: borrar }, 'Borrar ejercicio') : ''];
+}
+function formGrupo(g) {
+  const elegidos = new Set(g?.ejercicios ?? []); const nombre = h('input', { id: 'g-nombre', type: 'text', autocomplete: 'off', maxLength: 30, value: g?.nombre ?? '', placeholder: 'Pecho y tríceps' });
+  const error = h('p', { class: 'error', role: 'alert' }); const guardarBoton = h('button', { type: 'button', onclick: () => guardar() });
+  const contar = () => { guardarBoton.textContent = elegidos.size ? `Guardar grupo (${elegidos.size})` : 'Guardar grupo'; };
+  const bloqueGrupo = (m) => {
+    const suyos = catalogo.filter((e) => R.gruposDe(e)[0] === m); const casillas = suyos.map((e) => h('input', { type: 'checkbox', checked: elegidos.has(e.id), onchange: (ev) => { if (ev.target.checked) elegidos.add(e.id); else elegidos.delete(e.id); poner(); } }));
+    const todos = h('button', { type: 'button', onclick: () => { const marcar = !casillas.every((c) => c.checked); casillas.forEach((c, i) => { c.checked = marcar; if (marcar) elegidos.add(suyos[i].id); else elegidos.delete(suyos[i].id); }); poner(); } });
+    const poner = () => { todos.textContent = casillas.every((c) => c.checked) ? 'Quitar todos' : 'Marcar todos'; todos.setAttribute('aria-label', `${todos.textContent}: ${m}`); contar(); error.textContent = ''; };
+    poner();
+    return h('section', { 'data-g': R.GRUPOS.indexOf(m) }, h('div', { class: 'cabeza' }, h('h2', { class: 'grupo' }, m), todos), h('ul', { class: 'lista' }, suyos.map((e, i) => h('li', {}, h('label', { class: 'fila marcable' }, mini(e), h('span', { class: 'textos' }, e.name_es), casillas[i])))));
+  };
+  const guardar = async () => {
+    const t = nombre.value.trim().replace(/\s+/g, ' '); const otros = misGrupos().filter((x) => x.id !== g?.id);
+    const fallo = !t ? 'Escribe un nombre para el grupo.' : [...R.GRUPOS, 'Todos', ...otros.map((x) => x.nombre)].some((x) => x.toLowerCase() === t.toLowerCase()) ? 'Ya hay un grupo con ese nombre.' : !elegidos.size ? 'Marca al menos un ejercicio.' : '';
+    error.textContent = fallo; if (fallo) { (elegidos.size || !t ? nombre : error).scrollIntoView({ block: 'center' }); if (!t) nombre.focus(); return; }
+    const nuevo = { id: g?.id ?? nuevoId('g-'), nombre: t, ejercicios: [...elegidos] };
+    if (await intentar(async () => { await ajustar('grupos', g ? misGrupos().map((x) => (x.id === g.id ? nuevo : x)) : [...misGrupos(), nuevo]); return true; }) !== true) return;
+    filtro = 'g:' + nuevo.id; volver(); avisar('Grupo guardado.');
+  };
+  const borrar = async () => {
+    if (!await confirmar('¿Borrar este grupo?', `Se borrará el grupo «${g.nombre}». Los ejercicios y lo que has apuntado se quedan como están.`, 'Borrar', true)) return;
+    const antes = misGrupos();
+    await intentar(async () => { await ajustar('grupos', antes.filter((x) => x.id !== g.id)); filtro = 'Todos'; volver(); avisar('Grupo borrado.', { deshacer: async () => { await ajustar('grupos', antes); pintar(scrollY); } }); });
+  };
+  contar();
+  return [h('label', { htmlFor: 'g-nombre', class: 'primero' }, 'Nombre del grupo'), nombre, h('p', { class: 'suave pista' }, 'Marca los ejercicios que quieres tener juntos.'), h('div', { class: 'grupos-lista' }, R.GRUPOS.map(bloqueGrupo)),
+    g ? h('button', { type: 'button', class: 'sec peligro', onclick: borrar }, 'Borrar grupo') : '', h('div', { class: 'fijo' }, error, guardarBoton)];
 }
 
 /* ---------- Repetir un entrenamiento ---------- */
@@ -433,11 +526,24 @@ function celebrar(e, r, recordAnterior) {
     h('button', { type: 'button', autofocus: true, onclick: () => d.close('seguir') }, 'Vamos al siguiente ejercicio'),
     h('button', { type: 'button', class: 'sec', onclick: () => d.close('deshacer') }, 'Me he equivocado, deshacer')), 'celebra');
 }
+// Los más recientes a la vista y, si hay muchos, el resto se abre aparte.
+const VISIBLES = 5;
+function listaCorta(filas) {
+  return [h('ul', { class: 'lista' }, filas.slice(0, VISIBLES)), filas.length > VISIBLES ? h('details', { class: 'mas' }, h('summary', {}, `Ver ${filas.length - VISIBLES} más`), h('ul', { class: 'lista' }, filas.slice(VISIBLES))) : null];
+}
+const puntosDe = (e, dias) => { const anios = dias[0].dia.slice(0, 4) !== dias.at(-1).dia.slice(0, 4);
+  return dias.map((d) => ({ x: C.enMs(d.dia), valor: d.valor, eje: diaMes(d.dia), titulo: R.textoValor(e, d.valor), detalle: `${diaMes(d.dia, anios)} · ${R.VALORACIONES[d.valoracion][1]}` })); };
+const cajaProgreso = (g, grafica) => h('section', { class: 'bloque b-evolucion', 'data-g': g }, h('h2', {}, h('span', { 'aria-hidden': 'true' }, '📈'), 'Tu progreso'), h('div', { class: 'dentro' }, grafica ?? h('p', { class: 'suave' }, 'Cuando lo hagas otro día, aquí verás la gráfica.')));
+function progresoEjercicio(e, rs) {
+  const dias = R.resultadosPorDia(e, rs);
+  return h('div', { class: 'datos' }, cajaProgreso(R.GRUPOS.indexOf(e.primary_group), dias.length > 1 ? G.linea({ nombre: `Evolución de ${e.name_es}`, unidad: unidadDe(e), tabla: false, puntos: puntosDe(e, dias) }) : null),
+    h('h2', {}, 'Tus datos'), listaCorta([...rs].sort(R.recientesPrimero).map((r) => filaRegistro(r, false))));
+}
 function ficha(e) {
   const caja = h('div', {});
   let modo = R.tieneModos(e) ? R.ultimo(registrosDe(e.id))?.modo ?? 'dos' : null;
   const modelo = e.equipment_model ? `${e.equipment_model}${e.equipment_model_status === 'probable' ? ' (modelo por confirmar)' : ''}` : e.equipment;
-  const vistas = [[I.foto(e.id), `Foto de la máquina: ${e.equipment}`, 'Máquina'], [I.dibujo(e.id), `Dibujo del movimiento: ${e.name_es}`, 'Movimiento']].filter(([src]) => src);
+  const vistas = [[I.foto(e), e.propio ? `Imagen elegida para ${e.name_es}` : `Foto de la máquina: ${e.equipment}`, 'Máquina'], [I.dibujo(e), `Dibujo del movimiento: ${e.name_es}`, 'Movimiento']].filter(([src]) => src);
   const carrusel = h('div', { class: 'carrusel' }, vistas.map(([src, alt]) =>
     h('button', { type: 'button', 'aria-label': `Ampliar. ${alt}`, onclick: () => ampliar(src, alt) }, h('img', { src, alt: '' }))));
   const pestanas = vistas.length < 2 ? null : h('div', { class: 'pestanas', role: 'group', 'aria-label': 'Imagen' }, vistas.map(([, , t], i) =>
@@ -446,7 +552,7 @@ function ficha(e) {
     const i = Math.round(carrusel.scrollLeft / carrusel.clientWidth);
     [...pestanas?.children ?? []].forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
   }, { passive: true });
-  const cabecera = h('div', { class: 'cabecera' }, h('div', { class: 'marco' }, carrusel, pestanas), h('p', { class: 'suave' }, `${R.gruposDe(e).join(' y ')} · ${modelo}`));
+  const cabecera = h('div', { class: 'cabecera' }, vistas.length ? h('div', { class: 'marco' }, carrusel, pestanas) : null, h('p', { class: 'suave' }, `${R.gruposDe(e).join(' y ')} · ${modelo}`));
 
   if (R.sinDefinir(e)) return [cabecera, h('div', { class: 'proximo' }, h('h2', {}, 'Todavía no se puede apuntar'),
     h('p', {}, 'Falta decidir si en este ejercicio se cuenta el peso de la barra.'))];
@@ -518,11 +624,10 @@ function ficha(e) {
       Object.entries(R.MODOS).map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(k === modo), onclick: () => { modo = k; llenar(); } }, t)));
     caja.replaceChildren(...[h('dl', { class: 'cifras' }, dato('Última vez', u), dato(R.esAsistida(e) ? 'Récord (menos ayuda)' : 'Récord', m, true)),
       selector, s && cajaSugerencia(e, s), uno, dos,
-      rs.length ? h('details', {}, h('summary', {}, `Ver datos (${cuantos(rs.length)})`),
-        h('ul', { class: 'lista' }, [...rs].sort(R.recientesPrimero).map((r) => filaRegistro(r, false)))) : null].filter(Boolean));
+      rs.length ? progresoEjercicio(e, rs) : null].filter(Boolean));
   };
   llenar();
-  return [cabecera, caja];
+  return [cabecera, caja, e.propio ? h('button', { type: 'button', class: 'sec', onclick: () => ir('ejercicio-editar/' + e.id) }, 'Editar este ejercicio') : ''];
 }
 
 /* ---------- Historial y edición ---------- */
@@ -728,9 +833,9 @@ async function recuperar(entrada) {
   const archivo = entrada.files[0]; entrada.value = '';
   if (!archivo) return;
   let copia;
-  try { copia = R.validarCopia(await archivo.text(), catalogo); } catch (e) { avisar('No se ha cambiado nada: ' + e.message, { mal: true }); return; }
+  try { copia = R.validarCopia(await archivo.text(), base); } catch (e) { avisar('No se ha cambiado nada: ' + e.message, { mal: true }); return; }
   const f = new Date(copia.creada);
-  if (!await confirmar('¿Recuperar esta copia?', `Copia del ${f.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })} a las ${hora(copia.creada)}, con ${cuantos(total(copia))}.\n\nSustituirá todo lo que hay ahora en este móvil: ${cuantos(total(datos))}, tu perfil y tus ajustes.`, 'Recuperar')) return;
+  if (!await confirmar('¿Recuperar esta copia?', `Copia del ${f.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })} a las ${hora(copia.creada)}, con ${cuantos(total(copia))}.\n\nSustituirá todo lo que hay ahora en este móvil: ${cuantos(total(datos))}, tu perfil, tus ejercicios y grupos propios y tus ajustes.`, 'Recuperar')) return;
   await sustituir(copia, `Copia recuperada: ${cuantos(total(copia))}.`);
 }
 async function sustituir(nuevos, mensaje) {
@@ -741,7 +846,7 @@ async function sustituir(nuevos, mensaje) {
   });
 }
 async function reiniciar() {
-  if (await confirmar('¿Borrar todos los datos?', `Se borrarán ${cuantos(total(datos))}, tu perfil y tus ajustes de este móvil.\n\nSolo podrás recuperarlos si has guardado una copia.`, 'Borrar todo', true)) {
+  if (await confirmar('¿Borrar todos los datos?', `Se borrarán ${cuantos(total(datos))}, tu perfil, tus ejercicios y grupos propios y tus ajustes de este móvil.\n\nSolo podrás recuperarlos si has guardado una copia.`, 'Borrar todo', true)) {
     await sustituir({ registros: [], actividades: [], medidas: [], borrados: [], ajustes: {} }, 'Datos borrados.');
   }
 }
@@ -753,7 +858,7 @@ async function iniciar() {
   navigator.serviceWorker?.register('sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch(() => {});
   try {
     const r = await fetch('catalogo.json');
-    catalogo = (await r.json()).strength_exercises.map((e) => ({ ...e, name_es: e.name_es.replace(' (denominación provisional)', '') }));
+    base = (await r.json()).strength_exercises.map((e) => ({ ...e, name_es: e.name_es.replace(' (denominación provisional)', '') }));
     await recargar();
   } catch (e) {
     pantalla.replaceChildren(h('div', { class: 'proximo' }, h('h2', {}, 'No se han podido abrir tus datos'),
