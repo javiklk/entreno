@@ -65,6 +65,64 @@ export function porDias(registros) {
   return [...dias].sort((a, b) => b[0].localeCompare(a[0]));
 }
 
+// Toca recordar la copia: hay algo sin copiar y ha pasado al menos una semana.
+export function tocaCopia({ registros, ajustes }, ahora) {
+  const copia = ajustes.ultimaCopia ?? '';
+  const nuevos = registros.filter((r) => r.modificado > copia).map((r) => r.modificado).sort();
+  if (!nuevos.length || (ajustes.avisoCopia ?? '') === diaDe(ahora)) return false;
+  return ahora - new Date(copia || nuevos[0]) >= 7 * 864e5;
+}
+
+/* ---------- Asistente: reglas fijas acordadas, sin tocar nunca lo apuntado ---------- */
+export const MODALIDADES = {
+  exigente: ['Exigente', 1, 'Te propone subir en cuanto te salga Normal una vez.'],
+  equilibrado: ['Equilibrado', 2, 'Te propone subir cuando te salga Normal dos veces seguidas.'],
+  conservador: ['Conservador', 3, 'Te propone subir cuando te salga Normal tres veces seguidas.'],
+};
+const DUREZA = { facil: 0, normal: 1, jodido: 2 };
+const PAUSA = 21;
+const diasEntre = (a, b) => Math.round((Date.parse(b + 'T00:00Z') - Date.parse(a + 'T00:00Z')) / 864e5);
+
+// Un solo resultado por día: la mayor carga (o la menor ayuda) y, si se repite, la valoración más dura.
+export function resultadosPorDia(e, registros) {
+  const s = esAsistida(e) ? -1 : 1;
+  return porDias(registros).reverse().map(([dia, rs]) => {
+    const valor = rs.map((r) => r.valor).reduce((a, b) => (s * (b - a) > 0 ? b : a));
+    const valoracion = rs.filter((r) => r.valor === valor).map((r) => r.valoracion).reduce((a, b) => (DUREZA[b] > DUREZA[a] ? b : a));
+    return { dia, valor, valoracion };
+  });
+}
+export function siguienteValor(e, valor) {
+  if (niveles(e)) return niveles(e).filter((n) => n < valor).sort((a, b) => b - a)[0] ?? null;
+  return e.increment ? Math.round((valor + e.increment) * 100) / 100 : null;
+}
+// Devuelve null si aún no hay nada apuntado, o { subir, valor, motivo }. valor es null si no se puede sugerir.
+export function sugerencia(e, registros, modalidad, hoy) {
+  const dias = resultadosPorDia(e, registros);
+  if (!dias.length) return null;
+  if (!niveles(e) && !e.increment) return { subir: false, valor: null, motivo: 'Todavía no puedo sugerirte peso aquí: falta saber de cuánto en cuánto sube.' };
+  const umbral = MODALIDADES[modalidad][1];
+  let racha = 0; let vuelta = false; let previo = null;
+  for (const d of dias) {
+    vuelta = previo !== null && diasEntre(previo.dia, d.dia) > PAUSA;
+    if (vuelta || (previo && previo.valor !== d.valor)) racha = 0;
+    racha = d.valoracion === 'normal' ? racha + 1 : 0;
+    previo = d;
+  }
+  const mantener = (motivo) => ({ subir: false, valor: previo.valor, motivo });
+  if (diasEntre(previo.dia, hoy) > PAUSA) return mantener(`Llevas más de ${PAUSA} días sin hacerlo. Retómalo sin subir.`);
+  if (previo.valoracion === 'jodido') return mantener('La última vez te resultó Jodido.');
+  if (vuelta) return mantener('La última vez volvías de una pausa larga. Repite antes de subir.');
+  if (previo.valoracion === 'normal' && racha < umbral) {
+    const faltan = umbral - racha;
+    return mantener(faltan === 1 ? 'Una vez más en Normal y toca subir.' : `${faltan} veces más en Normal y toca subir.`);
+  }
+  const valor = siguienteValor(e, previo.valor);
+  if (valor === null) return mantener('Ya usas la menor ayuda de la máquina.');
+  return { subir: true, valor, motivo: previo.valoracion === 'facil' ? 'La última vez te resultó Fácil.'
+    : racha === 1 ? 'La última vez te resultó Normal.' : `Llevas ${racha} veces seguidas en Normal.` };
+}
+
 /* ---------- Copias ---------- */
 export const FORMATO = 'entreno-copia';
 export const VERSION_FORMATO = 1;
