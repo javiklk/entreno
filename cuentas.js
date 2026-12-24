@@ -89,3 +89,11 @@ export function mediaSemana(medidas, hoy) {
   const l = medidas.filter((m) => { const d = (enMs(hoy) - enMs(m.dia)) / 864e5; return d >= 0 && d < 7; });
   return l.length > 1 ? l.reduce((t, m) => t + m.peso, 0) / l.length : null;
 }
+
+/* ---------- Calendario ---------- */
+// mes: 'AAAA-MM'. hueco = casillas vacías antes del día 1, con la semana empezando en lunes.
+export function diasDelMes(mes) {
+  const [a, m] = mes.split('-').map(Number); const n = new Date(a, m, 0).getDate();
+  return { hueco: (new Date(a, m - 1, 1).getDay() + 6) % 7, dias: Array.from({ length: n }, (_, i) => `${mes}-${p2(i + 1)}`) };
+}
+export function otroMes(mes, n) { const [a, m] = mes.split('-').map(Number); return diaDe(new Date(a, m - 1 + n, 1)).slice(0, 7); }

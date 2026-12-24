@@ -12,7 +12,7 @@ function marcas(min, max, cuantas = 4, enteras = false) {
 const corto = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
 
 // puntos: [{ x (número), valor, eje (texto corto), titulo, detalle }]
-function montar({ puntos, tipo, nombre, unidad = '' }) {
+function montar({ puntos, tipo, nombre, unidad = '', arrastrar = true }) {
   const vals = puntos.map((p) => p.valor); const barras = tipo === 'barras';
   let min = barras ? 0 : Math.min(...vals); let max = Math.max(...vals);
   if (!barras && min === max) { min -= 5; max += 5; }
@@ -44,7 +44,8 @@ function montar({ puntos, tipo, nombre, unidad = '' }) {
     lectura.replaceChildren(html('strong', '', p.titulo), html('span', '', p.detalle));
     formas.forEach((f, k) => f.classList.toggle('activo', k === sel)); guia.setAttribute('x1', xs[sel]); guia.setAttribute('x2', xs[sel]); };
   const cerca = (ev) => { const c = svg.getBoundingClientRect(); const x = (ev.clientX - c.left) * AN / c.width; elegir(xs.reduce((m, v, i) => (Math.abs(v - x) < Math.abs(xs[m] - x) ? i : m), 0)); };
-  svg.addEventListener('pointerdown', cerca); svg.addEventListener('pointermove', cerca);
+  // Si la gráfica está en una tira que se desliza, el dedo mueve la tira y solo cuenta el toque.
+  svg.addEventListener('click', cerca); svg.addEventListener('pointermove', (ev) => { if (arrastrar || ev.pointerType === 'mouse') cerca(ev); });
   svg.addEventListener('keydown', (ev) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[ev.key]; if (d) { ev.preventDefault(); elegir(sel + d); } });
   elegir(n - 1);
   const tabla = html('table', '', html('tbody', '', ...[...puntos].reverse().map((p) => html('tr', '', html('th', '', p.detalle), html('td', '', p.titulo)))));

@@ -150,7 +150,8 @@ export function validarCopia(texto, catalogo) {
     Object.hasOwn(VALORACIONES, r.valoracion) && (tieneModos(ejercicios.get(r.ejercicio)) ? Object.hasOwn(MODOS, r.modo) : r.modo === null);
   const bien = fechaOk(c.creada) && Array.isArray(c.registros) && c.registros.every(registroOk) &&
     Array.isArray(c.actividades) && c.actividades.every(actividadOk) && Array.isArray(c.medidas) && c.medidas.every((m) => comun(m) && positivo(m.peso)) &&
-    Array.isArray(c.borrados) && c.borrados.every((b) => objeto(b) && typeof b.id === 'string' && fechaOk(b.fecha)) && objeto(c.ajustes);
+    Array.isArray(c.borrados) && c.borrados.every((b) => objeto(b) && typeof b.id === 'string' && fechaOk(b.fecha)) && objeto(c.ajustes) &&
+    (c.ajustes.nombres === undefined || (objeto(c.ajustes.nombres) && Object.values(c.ajustes.nombres).every((n) => typeof n === 'string')));
   if (!bien) throw new Error('la copia está incompleta o dañada.');
   return c;
 }
