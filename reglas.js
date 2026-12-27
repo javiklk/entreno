@@ -161,7 +161,7 @@ export function crearPropio(f, id, { nombres = [], usados = [] } = {}) {
 
 /* ---------- Copias ---------- */
 export const FORMATO = 'entreno-copia';
-export const VERSION_FORMATO = 3; // la 2 añadió actividades y medidas; la 3, ejercicios y grupos propios. Las anteriores se siguen recuperando
+export const VERSION_FORMATO = 4; // la 2 añadió actividades y medidas; la 3, ejercicios y grupos propios; la 4, medidas además del peso. Las anteriores se siguen recuperando
 const fechaOk = (t) => typeof t === 'string' && !Number.isNaN(Date.parse(t));
 const objeto = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 
@@ -192,7 +192,7 @@ export function validarCopia(texto, catalogo) {
     ejercicios.has(r.ejercicio) && typeof r.valor === 'number' && r.valor >= 0 && r.valor <= 1000 &&
     Object.hasOwn(VALORACIONES, r.valoracion) && (tieneModos(ejercicios.get(r.ejercicio)) ? Object.hasOwn(MODOS, r.modo) : r.modo === null);
   const bien = propiosBien && grupos !== null && grupos.every(grupoOk) && fechaOk(c.creada) && Array.isArray(c.registros) && c.registros.every(registroOk) &&
-    Array.isArray(c.actividades) && c.actividades.every(actividadOk) && Array.isArray(c.medidas) && c.medidas.every((m) => comun(m) && positivo(m.peso)) &&
+    Array.isArray(c.actividades) && c.actividades.every(actividadOk) && Array.isArray(c.medidas) && c.medidas.every((m) => comun(m) && (m.tipo === undefined ? positivo(m.peso) : ['cintura', 'pecho', 'brazo', 'pierna', 'grasa'].includes(m.tipo) && positivo(m.valor))) &&
     Array.isArray(c.borrados) && c.borrados.every((b) => objeto(b) && typeof b.id === 'string' && fechaOk(b.fecha)) && objeto(c.ajustes) &&
     (c.ajustes.nombres === undefined || (objeto(c.ajustes.nombres) && Object.values(c.ajustes.nombres).every((n) => typeof n === 'string')));
   if (!bien) throw new Error('la copia está incompleta o dañada.');

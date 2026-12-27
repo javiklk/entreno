@@ -30,9 +30,14 @@ export function leerActividad(dep, t) {
   if (des !== null && !(des >= 0 && des <= 20000)) return { error: 'Escribe el desnivel en metros, sin decimales.', campo: 'desnivel' };
   return { valores: { distancia: metros, segundos, terreno: c.terrenos?.includes(x.terreno) ? x.terreno : null, desnivel: des, notas: x.notas.slice(0, 500) } };
 }
-export function leerPeso(texto) {
-  const v = decimal(String(texto).trim());
-  return v >= 20 && v <= 400 ? { valor: Math.round(v * 10) / 10 } : { error: 'Escribe tu peso en kilos, por ejemplo 72,5.' };
+// Peso y medidas del cuerpo: nombre, unidad, mínimo, máximo y ejemplo. Los pesos se guardan en «peso»; el resto, en «tipo» y «valor».
+export const MEDIDAS = { peso: ['Peso', 'kg', 20, 400, '72,5'], cintura: ['Cintura', 'cm', 30, 250, '82'], pecho: ['Pecho', 'cm', 40, 250, '98'], brazo: ['Brazo', 'cm', 10, 100, '33'], pierna: ['Pierna', 'cm', 20, 150, '55'], grasa: ['Grasa', '%', 2, 75, '20'] };
+export const tipoMedida = (m) => m.tipo ?? 'peso';
+export const valorMedida = (m) => (m.tipo ? m.valor : m.peso);
+export const esMedida = (r) => r.tipo !== undefined || r.peso !== undefined;
+export function leerMedida(tipo, texto) {
+  const [nombre, unidad, min, max, ejemplo] = MEDIDAS[tipo]; const v = decimal(String(texto).trim());
+  return v >= min && v <= max ? { valor: Math.round(v * 10) / 10 } : { error: `${nombre}: escribe un número en ${unidad === 'kg' ? 'kilos' : unidad === 'cm' ? 'centímetros' : 'tanto por ciento'}, por ejemplo ${ejemplo}.` };
 }
 
 /* ---------- Progreso ---------- */
