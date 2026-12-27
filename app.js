@@ -156,11 +156,7 @@ const inicio = () => [
 const actividadesDe = (dep) => datos.actividades.filter((a) => a.deporte === dep);
 const actividades = () => h('nav', { class: 'tarjetas dos', 'aria-label': 'Actividades' }, tarjeta('gimnasio', 'Gimnasio', 'actividades'),
   Object.entries(C.DEPORTES).map(([k, c]) => { const u = R.ultimo(actividadesDe(k));
-    return h('button', { type: 'button', class: 'tarjeta t-' + k, onclick: () => ir('deporte/' + k) }, h('img', { src: `img/inicio-${k}.webp`, alt: '' }), h('span', {}, c.nombre, u ? h('small', {}, `${fechaCorta(u.dia)}: ${C.textoDistancia(k, u.distancia)}`) : null)); }), tarjetaPeso());
-function tarjetaPeso() {
-  const u = medidasDe('peso')[0];
-  return h('button', { type: 'button', class: 'tarjeta t-peso', onclick: () => irACuerpo('peso') }, h('span', {}, 'Tu peso', h('small', {}, u ? `${fechaCorta(u.dia)}: ${R.numero(u.peso)} kg` : 'Peso y otras medidas')), h('b', { 'aria-hidden': 'true' }, '+'));
-}
+    return h('button', { type: 'button', class: 'tarjeta t-' + k, onclick: () => ir('deporte/' + k) }, h('img', { src: `img/inicio-${k}.webp`, alt: '' }), h('span', {}, c.nombre, u ? h('small', {}, `${fechaCorta(u.dia)}: ${C.textoDistancia(k, u.distancia)}`) : null)); }));
 
 /* ---------- Carrera, bicicleta y natación ---------- */
 const localDe = (f) => `${R.diaDe(f)}T${String(f.getHours()).padStart(2, '0')}:${String(f.getMinutes()).padStart(2, '0')}`;

@@ -1,4 +1,5 @@
 export const NOVEDADES = [
+  ['0.6.1', 'Tu peso ya no sale en Actividades. Sigue en Perfil, Progreso e Historial.'],
   ['0.6', 'Peso y medidas desde más sitios, juntar dos copias, datos para Excel, qué músculos trabaja cada ejercicio y bienvenida.'],
   ['0.5', 'Ejercicios y grupos propios. Gráfica en cada ejercicio y en cada deporte.'],
   ['0.4', 'Calendario, repetir entrenamientos, nombres, fotos de los deportes y Progreso por bloques.'],
